@@ -2,7 +2,7 @@
 
 Webhook delivery infrastructure in ASP.NET Core 8: accept an event, fan it out to every subscriber that wants it, sign each delivery with HMAC-SHA256, retry failures on an exponential backoff, dead letter what never lands, and replay it later.
 
-**Live demo:** LIVE_URL_HERE (fire an event, watch the retries, kill it, replay it)
+**Live demo:** https://hookline-production-eb29af4d.up.railway.app (fire an event, watch the retries, kill it, replay it)
 
 Svix and Hookdeck sell this as a service. This is a working implementation of the parts that make it hard: delivery semantics, a concurrency-safe queue, and signatures a subscriber can actually verify.
 
@@ -202,7 +202,16 @@ Everything the page shows is read back from the database through `/demo/state/{e
 | POST | `/api/v1/deliveries/{id}/replay` | Replay one dead letter |
 | GET | `/health` | Database reachability and queue depth |
 
-Management endpoints require `X-Api-Key` when `Api:Key` is configured (the deployed demo sets one; see `appsettings` and the deployment section).
+Management endpoints require `X-Api-Key` when `Api:Key` is configured. The deployed demo instance uses `hookline-demo-key` so you can try the API with curl:
+
+```bash
+curl -s -X POST https://hookline-production-eb29af4d.up.railway.app/api/v1/events \
+  -H "X-Api-Key: hookline-demo-key" \
+  -H "X-Event-Type: order.paid" \
+  -H "Idempotency-Key: order-A-1043" \
+  -H "Content-Type: application/json" \
+  -d '{"orderId":"A-1043","amount":4900}'
+```
 
 ## Running it
 
