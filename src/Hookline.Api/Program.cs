@@ -55,11 +55,16 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-// Railway terminates TLS at its proxy; without this the demo builds http:// sink URLs.
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+// Railway terminates TLS at its proxy. The proxy address is not on the loopback list, so the
+// known networks are cleared: without that the app still thinks the scheme is http and builds
+// http:// subscriber URLs, which the platform then answers with a redirect.
+var forwardedHeaders = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-});
+};
+forwardedHeaders.KnownNetworks.Clear();
+forwardedHeaders.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeaders);
 
 app.UseMiddleware<DomainExceptionMiddleware>();
 app.UseDefaultFiles();
