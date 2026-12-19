@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hookline · webhook delivery, live</title>
+<meta name="description" content="A live webhook delivery service: signed payloads, exponential backoff, dead letter queue and replay. Fire an event and watch every attempt.">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d10'/%3E%3Cpath d='M9 21c4 0 4-10 8-10s4 10 6 10' stroke='%235eead4' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c4 0 4-10 8-10s4 10 6 10" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+    <div>
+      <h1>Hookline</h1>
+      <p>Webhook delivery, running live</p>
+    </div>
+  </div>
+  <a class="ghost-link" href="https://github.com/Aldreny/hookline" target="_blank" rel="noopener">Source</a>
+</header>
+
+<main>
+  <section class="intro">
+    <p>
+      This page fires a real event at the service. The event is signed with HMAC-SHA256, posted to a
+      subscriber running inside this same app, retried on a backoff schedule when that subscriber
+      fails, moved to the dead letter queue when the attempts run out, and replayed when you ask it to.
+    </p>
+    <p class="muted">
+      Every number below is read back from the database: the attempt log, the latency, the response
+      the subscriber returned, and the signature it verified.
+    </p>
+  </section>
+
+  <section class="scenarios" aria-label="Scenarios">
+    <button class="scenario" data-scenario="healthy" type="button">
+      <span class="scenario-title">Deliver</span>
+      <span class="scenario-body">The subscriber accepts on the first attempt.</span>
+      <span class="scenario-go">Fire event</span>
+    </button>
+    <button class="scenario" data-scenario="flaky" type="button">
+      <span class="scenario-title">Retry, then succeed</span>
+      <span class="scenario-body">Two HTTP 500s, then acceptance. Watch the backoff.</span>
+      <span class="scenario-go">Fire event</span>
+    </button>
+    <button class="scenario" data-scenario="broken" type="button">
+      <span class="scenario-title">Dead letter</span>
+      <span class="scenario-body">Fails until the attempts run out. Then replay it.</span>
+      <span class="scenario-go">Fire event</span>
+    </button>
+  </section>
+
+  <section class="panel" id="panel" hidden aria-live="polite">
+    <div class="panel-head">
+      <div class="panel-title">
+        <span class="eyebrow">Event</span>
+        <code id="eventType">demo.healthy</code>
+      </div>
+      <span class="badge" id="statusBadge">Pending</span>
+    </div>
+
+    <dl class="meta">
+      <div><dt>Event id</dt><dd id="eventId">…</dd></div>
+      <div><dt>Subscriber</dt><dd id="endpoint">…</dd></div>
+      <div><dt>Attempts</dt><dd id="attempts">0 / 4</dd></div>
+      <div><dt>Next retry</dt><dd id="nextRetry">now</dd></div>
+    </dl>
+
+    <ol class="timeline" id="timeline"></ol>
+    <div class="panel-actions" id="actions"></div>
+  </section>
+
+  <section class="how">
+    <h2>What you are looking at</h2>
+    <div class="how-grid">
+      <article>
+        <h3>Signing</h3>
+        <p>
+          Each delivery carries an HMAC-SHA256 over <code>{eventId}.{timestamp}.{body}</code>, with the
+          endpoint's own secret. The timestamp is inside the signed content, so a captured request stops
+          verifying once the tolerance window closes.
+        </p>
+        <pre id="signatureSample">X-Hookline-Signature: t=…,v1=…</pre>
+      </article>
+      <article>
+        <h3>Retry schedule</h3>
+        <p>Exponential backoff with a cap, and a hard attempt limit. This instance runs a compressed schedule so the demo finishes in seconds.</p>
+        <table class="schedule" id="schedule"></table>
+      </article>
+      <article>
+        <h3>Claiming work</h3>
+        <p>
+          A worker takes deliveries with a single <code>UPDATE … RETURNING</code> statement. SQLite runs
+          it under the write lock, so two workers never claim the same row. An expired lease puts a
+          delivery back in the queue after a crash.
+        </p>
+      </article>
+      <article>
+        <h3>Idempotent ingest</h3>
+        <p>
+          Producers send an <code>Idempotency-Key</code>. A unique index decides which retry wins, and the
+          loser returns the event that already exists instead of creating a second one.
+        </p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>ASP.NET Core 8 · EF Core · SQLite · one process</span>
+  <a href="/health">/health</a>
+  <a href="https://github.com/Aldreny/hookline" target="_blank" rel="noopener">github.com/Aldreny/hookline</a>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

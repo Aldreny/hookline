@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Hookline.Api</RootNamespace>
+    <UserSecretsId>hookline-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hookline.Application\Hookline.Application.csproj" />
+    <ProjectReference Include="..\Hookline.Infrastructure\Hookline.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hookline.IntegrationTests" />
+  </ItemGroup>
+</Project>
